@@ -1,49 +1,24 @@
-// db.js
-const mysql = require('mysql2'); // Or your chosen database driver
+const mysql = require('mysql2/promise');
 
-let connection = null; // This variable is 'closed over'
+let pool;
 
 function createDbConnection() {
-    if (!connection) {
-        connection = mysql.createConnection({
-            host: 'localhost',
-            user: 'root',
-            password: '12345',
-            database: 'cs208demo'
-        });
-
-        connection.connect(err => {
-            if (err) {
-                console.error('Error connecting to database:', err);
-                // Handle error appropriately, e.g., exit process
-            } else {
-                console.log('Database connected!');
-            }
-        });
-    }
-    console.log('Using existing database connection');
-    return connection;
+  pool ??= mysql.createPool({
+    host: process.env.DB_HOST || '127.0.0.1',
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD ?? '',
+    database: process.env.DB_NAME || 'downtown_donuts',
+    timezone: 'Z',
+    connectTimeout: 4000,
+    connectionLimit: 5,
+    queueLimit: 20
+  });
+  return pool;
 }
 
-// Middleware to attach the connection to the request object
-function dbMiddleware(req, res, next) {
-    req.db = createDbConnection();
-    console.log(`DB middleware id: ${req.db.threadId}, called at: ${Date.now()}`);
-    next();
+async function closeDbConnection() {
+  if (pool) await pool.end();
 }
 
-// Function to close the connection (for graceful shutdown)
-function closeDbConnection() {
-    if (connection) {
-        connection.end(err => {
-            if (err) {
-                console.error('Error closing database connection:', err);
-            } else {
-                console.log('Database connection closed.');
-                connection = null; // Reset connection
-            }
-        });
-    }
-}
-
-module.exports = { dbMiddleware, createDbConnection, closeDbConnection };
+module.exports = { createDbConnection, closeDbConnection };
