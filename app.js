@@ -1,39 +1,21 @@
 const express = require('express');
-const path = require('path');
-const { dbMiddleware} = require('./bin/db');
-
-
+const path = require('node:path');
 const indexRouter = require('./routes/index');
-//add more handlers here
 
 const app = express();
+const html = path.join(__dirname, 'html');
 
-// view engine setup
-app.set('views', path.join(__dirname, 'views'));
-app.set('view engine', 'pug');
-
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(dbMiddleware);
 app.use('/', indexRouter);
-//add more routes here
 
-// catch 404 and forward to error handler
-app.use(function(req, res, next) {
-  next(createError(404));
+app.use((req, res) => {
+  res.status(404).sendFile('404.html', { root: html });
 });
 
-// error handler
-app.use(function(err, req, res, next) {
-  // set locals, only providing error in development
-  res.locals.message = err.message;
-  res.locals.error = req.app.get('env') === 'development' ? err : {};
-
-  // render the error page
-  res.status(err.status || 500);
-  res.render('error');
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  console.error(err);
+  res.status(500).sendFile('500.html', { root: html });
 });
 
 module.exports = app;
